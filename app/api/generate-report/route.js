@@ -2,6 +2,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import PizZip from "pizzip";
 import PDFDocument from "pdfkit";
+import { registerStdFonts } from "pdfkit";
+import Helvetica from "pdfkit/standard-fonts/Helvetica";
+import HelveticaBold from "pdfkit/standard-fonts/HelveticaBold";
 
 const ROOT = path.resolve(process.cwd(), "..");
 const TEMPLATE = path.join(ROOT, "FOTOGRAFLI_DENETİM_RAPORU_ŞABLON.docx");
@@ -87,13 +90,14 @@ async function analyse(data) {
 async function createPdf(data, analysis) {
   const reportRecords = data.records || [{ finding: data.finding, location: data.location, photos: data.photos }];
   const reportAnalyses = Array.isArray(analysis) ? analysis : [analysis];
+  // PDFKit needs its standard font data registered explicitly in bundled serverless builds.
+  registerStdFonts(Helvetica, HelveticaBold);
   const doc = new PDFDocument({ size: "A4", layout: "landscape", margins: { top: 42, bottom: 38, left: 44, right: 44 }, autoFirstPage: true });
-  const turkishFont = process.env.WINDIR ? path.join(process.env.WINDIR, "Fonts", "arial.ttf") : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
-  const turkishBold = process.env.WINDIR ? path.join(process.env.WINDIR, "Fonts", "arialbd.ttf") : "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
-  const hasTurkishFont = await fs.access(turkishFont).then(() => true).catch(() => false);
-  if (!hasTurkishFont) throw new Error("Türkçe karakterleri destekleyen PDF yazı tipi bulunamadı.");
+  const turkishFont = path.join(process.cwd(), "public", "fonts", "LiberationSans-Regular.ttf");
+  const turkishBold = path.join(process.cwd(), "public", "fonts", "LiberationSans-Bold.ttf");
+  await Promise.all([fs.access(turkishFont), fs.access(turkishBold)]);
   doc.registerFont("Turkish", turkishFont);
-  if (await fs.access(turkishBold).then(() => true).catch(() => false)) doc.registerFont("Turkish-Bold", turkishBold);
+  doc.registerFont("Turkish-Bold", turkishBold);
   const regular = "Turkish";
   const bold = "Turkish-Bold";
   const chunks = [];
